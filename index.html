@@ -282,7 +282,6 @@ button.bar:hover .lbl{color:var(--accent)}
 <div class="scrim" id="scrim"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-title"></div>
 
-<script>if(typeof window.claude==='undefined'){window.claude={use:async function(){return null}}}</script>
 <script>
 (function(){
 var TASKS=['Carrosserie','Expertise','Préparation expertise','Service','Service liquide de frein','Service freins avant','Service freins arrière','Service contrôle VHC','Pose des roues été','Changement des 4 pneus été','Stocker les roues hiver'];
@@ -568,9 +567,9 @@ function monthName(m){var p=m.split('-'),n=['janv.','févr.','mars','avr.','mai'
 function medal(i){return '<span class="disc'+(i<3?' g'+(i+1):'')+'">'+(i+1)+'</span>'}
 function chf0(n){return Math.round(n).toLocaleString('fr-CH')}
 var CRITS=[['ass','Assurance',0.1],['daa','DAAPP',0.2],['obj','Objectif individuel',0.4],['esg','E-Signature',0.1],['rsp','Inside RSP',0.1],['eot','Traitement des EOT',0.1]];
-var CRIT={},SIMP=40000,SIMC=[];
+var CRIT={},SIMP=40000,SIMC=[],TVA=1.081;
 function critPct(a){var p=0;CRITS.forEach(function(c){if((a||[]).indexOf(c[0])>=0)p+=c[2]});return Math.round(p*10)/10}
-function cm27(v){var pv=v.pv||0;return {f:pv*0.01,v:pv*critPct(CRIT[v.c])/100}}
+function cm27(v){var pv=(v.pv||0)/TVA;return {f:pv*0.01,v:pv*critPct(CRIT[v.c])/100}}
 function money(n){return n.toLocaleString('fr-CH',{minimumFractionDigits:2,maximumFractionDigits:2})}
 function critChips(sel,attr){return CRITS.map(function(c){return '<button class="chip" '+attr+'="'+c[0]+'" aria-pressed="'+(sel.indexOf(c[0])>=0)+'">'+c[1]+' '+c[2]+' %</button>'}).join('')}
 async function saveCrit(c){
@@ -591,26 +590,27 @@ function renderComm(){
   var sold=DATA.filter(function(v){return v.dv&&v.ve});
   var months={};sold.forEach(function(v){months[v.dv.slice(0,7)]=1});
   CMALL=Object.keys(months).sort().reverse();
-  if(!CM||CMALL.indexOf(CM)<0)CM=CMALL[0]||'';
+  var isY=/^\d{4}$/.test(CM);
+  if(!CM||(isY?!CMALL.some(function(m){return m.slice(0,4)===CM}):CMALL.indexOf(CM)<0)){CM=CMALL[0]||'';isY=false}
   var CY=CM.slice(0,4),yl={};CMALL.forEach(function(m){yl[m.slice(0,4)]=1});yl=Object.keys(yl).sort().reverse();
   var ml=CMALL.filter(function(m){return m.slice(0,4)===CY});
-  var NEW27=CM>='2027-01';
-  var rows={};sold.filter(function(v){return v.dv.slice(0,7)===CM}).forEach(function(v){
+  var NEW27=CY>='2027';
+  var rows={};sold.filter(function(v){return v.dv.indexOf(CM)===0}).forEach(function(v){
     var r=rows[v.ve]||(rows[v.ve]={n:0,ca:0,doc:0,c:0});r.n++;r.ca+=(v.pv||0);if(NEW27){var q=cm27(v);r.doc++;r.c+=q.f+q.v}else if(v.cm){r.doc++;r.c+=v.cm.t}});
   var names=Object.keys(rows).sort(function(a,b){return rows[b].n-rows[a].n});
   var tn=0,tca=0,tc=0,td=0;
   var body=names.map(function(n){var r=rows[n];tn+=r.n;tca+=r.ca;tc+=r.c;td+=r.doc;
     return '<tr><td>'+esc(n)+'</td><td>'+r.n+'</td><td>'+chf0(r.ca)+'</td><td>'+(r.doc?r.c.toLocaleString('fr-CH',{minimumFractionDigits:2,maximumFractionDigits:2})+(r.doc<r.n?'<br><small style="color:var(--muted)">'+r.doc+' sur '+r.n+' fiches</small>':''):'<span style="color:var(--muted)">sans fiche</span>')+'</td></tr>'}).join('');
-  var h='<div class="panel"><h2>Commission par vendeur'+(CM?' – '+MOIS[+CM.slice(5,7)-1].toLowerCase()+' '+CY:'')+'</h2>'
+  var h='<div class="panel"><h2>Commission par vendeur'+(CM?' – '+(isY?'année '+CY:MOIS[+CM.slice(5,7)-1].toLowerCase()+' '+CY):'')+'</h2>'
    +'<div class="chips" id="cmyears">'+yl.map(function(y){return '<button class="chip" data-y="'+y+'" aria-pressed="'+(y===CY)+'">'+y+'</button>'}).join('')+'</div>'
-   +'<div class="chips" id="cmchips" style="flex-wrap:wrap">'+ml.map(function(m){return '<button class="chip" data-m="'+m+'" aria-pressed="'+(m===CM)+'">'+monthName(m)+'</button>'}).join('')+'</div>'
-   +'<table class="ct"><thead><tr><th>Vendeur</th><th>Ventes</th><th>CA (CHF)</th><th>Commission (CHF)</th></tr></thead><tbody>'+(body||'<tr><td colspan="4">Aucune vente ce mois.</td></tr>')+'</tbody>'
+   +'<div class="chips" id="cmchips" style="flex-wrap:wrap"><button class="chip" data-m="'+CY+'" aria-pressed="'+isY+'"><b style="margin:0">Année '+CY+'</b></button>'+ml.map(function(m){return '<button class="chip" data-m="'+m+'" aria-pressed="'+(m===CM)+'">'+monthName(m)+'</button>'}).join('')+'</div>'
+   +'<table class="ct"><thead><tr><th>Vendeur</th><th>Ventes</th><th>CA (CHF)</th><th>Commission (CHF)</th></tr></thead><tbody>'+(body||'<tr><td colspan="4">Aucune vente sur cette période.</td></tr>')+'</tbody>'
    +'<tfoot><tr><td>Total</td><td>'+tn+'</td><td>'+chf0(tca)+'</td><td>'+tc.toLocaleString('fr-CH',{minimumFractionDigits:2,maximumFractionDigits:2})+'</td></tr></tfoot></table>'
-   +'<p class="hint" style="margin:10px 0 0">'+(NEW27?'Nouveau système dès 01.01.2027 : 1,0 % fixe + variable selon les critères cochés ci-dessous (date de vente).':'Jusqu’au 31.12.2026 : la commission vient de la « Feuille de calcul Occasions » jointe au contrat (provision 1,0 % + extra commission). Une vente sans fiche n’est pas comptée.')+'</p></div>';
-  if(NEW27){var ms=sold.filter(function(v){return v.dv.slice(0,7)===CM});
-    h+='<div class="panel"><h2>Critères par vente</h2>'+(ms.length?ms.map(function(v){var q=cm27(v);return '<div style="padding:10px 0;border-top:1px solid var(--line)"><div style="font-size:14px"><b>'+esc(v.ve)+'</b> · '+esc(v.m)+' · CHF '+chf0(v.pv||0)+'</div><div class="chips" style="margin:6px 0">'+critChips(CRIT[v.c]||[],'data-ck="'+esc(v.c)+'" data-k')+'</div><div class="hint">Fixe '+money(q.f)+' + variable '+money(q.v)+' = <b>'+money(q.f+q.v)+'</b></div></div>'}).join(''):'<p class="hint">Aucune vente ce mois.</p>')+'</div>';}
-  var sq=SIMP*0.01,sv2=SIMP*critPct(SIMC)/100;
-  h+='<div class="panel"><h2>Simulateur dès 2027</h2><label class="hint" for="simp">Prix de vente (CHF)</label><input id="simp" inputmode="numeric" value="'+SIMP+'" style="width:100%;margin:4px 0 8px"><div class="chips" style="flex-wrap:wrap">'+critChips(SIMC,'data-sk')+'</div><p style="margin:10px 0 0;font-size:15px">Fixe 1,0 % : <b>'+money(sq)+'</b><br>Variable '+critPct(SIMC).toFixed(1)+' % : <b>'+money(sv2)+'</b><br>Total : <b>'+money(sq+sv2)+' CHF</b> ('+(1+critPct(SIMC)/100*1).toFixed(1).replace('.',',')+' %)</p><p class="hint" style="margin:8px 0 0">Maximum 2,0 %. Objectif individuel (0,4 %) : à confirmer si mesuré par mois ou trimestre. Leasing CHF 250/mois, assurance CHF 50 retenus jusqu’au paiement, Mystery Shopper &lt; 90 % : –CHF 1’000 au bonus (non calculés ici).</p></div>';
+   +'<p class="hint" style="margin:10px 0 0">'+(NEW27?'Nouveau système dès 01.01.2027 : 1,0 % fixe + variable selon les critères cochés ci-dessous (date de vente), calculés sur le prix de vente hors taxe (TVA 8,1 % déduite).':'Jusqu’au 31.12.2026 : la commission vient de la « Feuille de calcul Occasions » jointe au contrat (provision 1,0 % + extra commission). Une vente sans fiche n’est pas comptée.')+'</p></div>';
+  if(NEW27){var ms=sold.filter(function(v){return v.dv.indexOf(CM)===0});
+    h+='<div class="panel"><h2>Critères par vente</h2>'+(ms.length?ms.map(function(v){var q=cm27(v);return '<div style="padding:10px 0;border-top:1px solid var(--line)"><div style="font-size:14px"><b>'+esc(v.ve)+'</b> · '+esc(v.m)+' · CHF '+chf0(v.pv||0)+' TTC ('+chf0((v.pv||0)/TVA)+' HT)</div><div class="chips" style="margin:6px 0">'+critChips(CRIT[v.c]||[],'data-ck="'+esc(v.c)+'" data-k')+'</div><div class="hint">Fixe '+money(q.f)+' + variable '+money(q.v)+' = <b>'+money(q.f+q.v)+'</b></div></div>'}).join(''):'<p class="hint">Aucune vente ce mois.</p>')+'</div>';}
+  var sq=SIMP/TVA*0.01,sv2=SIMP/TVA*critPct(SIMC)/100;
+  h+='<div class="panel"><h2>Simulateur dès 2027</h2><label class="hint" for="simp">Prix de vente TTC (CHF)</label><input id="simp" inputmode="numeric" value="'+SIMP+'" style="width:100%;margin:4px 0 8px"><div class="chips" style="flex-wrap:wrap">'+critChips(SIMC,'data-sk')+'</div><p style="margin:10px 0 0;font-size:15px">Prix hors taxe (TVA 8,1 % déduite) : <b>'+money(SIMP/TVA)+'</b><br>Fixe 1,0 % : <b>'+money(sq)+'</b><br>Variable '+critPct(SIMC).toFixed(1)+' % : <b>'+money(sv2)+'</b><br>Total : <b>'+money(sq+sv2)+' CHF</b> ('+(1+critPct(SIMC)/100*1).toFixed(1).replace('.',',')+' %)</p><p class="hint" style="margin:8px 0 0">Maximum 2,0 %. Objectif individuel (0,4 %) : à confirmer si mesuré par mois ou trimestre. Leasing CHF 250/mois, assurance CHF 50 retenus jusqu’au paiement, Mystery Shopper &lt; 90 % : –CHF 1’000 au bonus (non calculés ici).</p></div>';
   // period + people filters
   h+='<div class="chips" id="cpchips" style="margin-top:12px">'
    +[['all','Tout'],['12','12 mois'],['3','3 mois']].map(function(x){return '<button class="chip" data-p="'+x[0]+'" aria-pressed="'+(CP===x[0])+'">'+x[1]+'</button>'}).join('')
@@ -641,7 +641,7 @@ $('v-comm').onclick=function(e){
   var b=e.target.closest('button');if(!b)return;
   if(b.dataset.k){var c=b.dataset.ck,a=CRIT[c]||[],i=a.indexOf(b.dataset.k);if(i>=0)a.splice(i,1);else a.push(b.dataset.k);CRIT[c]=a;saveCrit(c);renderComm();return}
   if(b.dataset.sk){var j=SIMC.indexOf(b.dataset.sk);if(j>=0)SIMC.splice(j,1);else SIMC.push(b.dataset.sk);renderComm();return}
-  if(b.dataset.y){var fy=CMALL.filter(function(m){return m.slice(0,4)===b.dataset.y});if(fy.length)CM=fy[0];renderComm();return}
+  if(b.dataset.y){CM=b.dataset.y;renderComm();return}
   if(b.dataset.m)CM=b.dataset.m;else if(b.dataset.p)CP=b.dataset.p;else if(b.id==='cppeople')CPEOPLE=!CPEOPLE;else return;
   renderComm();
 };
