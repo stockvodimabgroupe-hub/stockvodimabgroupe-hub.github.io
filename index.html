@@ -94,6 +94,13 @@ button{cursor:pointer}
 .b-warn{background:var(--warn-soft);color:var(--warn)}
 .b-crit{background:var(--crit-soft);color:var(--crit)}
 .b-neutral{background:var(--line);color:var(--muted)}
+.svr{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;padding-top:9px;border-top:1px dashed var(--line)}
+.svb{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 10px;font-size:13px;font-weight:500;color:var(--ink);cursor:pointer}
+.svb[aria-pressed="true"].s-mev{background:var(--ok);border-color:var(--ok);color:#fff}
+.svb[aria-pressed="true"].s-tr{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.svb[aria-pressed="true"].s-pas{background:var(--warn);border-color:var(--warn);color:#fff}
+.svb[aria-pressed="true"].s-vdu{background:var(--crit);border-color:var(--crit);color:#fff}
+.svm{font-size:12px;color:var(--muted);margin-top:6px}
 .more{margin:4px auto 0;display:block;padding:10px 18px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:500}
 .empty{padding:40px 0;text-align:center;color:var(--muted)}
 .tabs{margin-top:8px;overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
@@ -502,7 +509,20 @@ $('v-stats').onchange=function(e){var t=e.target;
   var y=window.scrollY;renderStats();window.scrollTo(0,y)};
 $('v-stats').addEventListener('click',function(e){if(e.target.id==='sres'){SY='all';SM='all';SD1=SD2='';var y=window.scrollY;renderStats();window.scrollTo(0,y)}});
 
-var DL=[],DLQ='',DLALL=false;
+var DL=[],DLQ='',DLALL=false,DLF='todo',DLST={};
+var SVK=['mev','tr','pas','vdu'],SVL={mev:'Mis en vente',tr:'Traité',pas:'Pas pour le moment',vdu:'Vendu'};
+function dlk(c){return String(c||'').replace(/\s/g,'').toUpperCase().slice(-7)}
+function dlSt(v){return DLST[dlk(v.c)]||null}
+function dlSave(){try{localStorage.setItem('vo-dls',JSON.stringify(DLST))}catch(e){}}
+try{DLST=JSON.parse(localStorage.getItem('vo-dls')||'{}')||{}}catch(e){DLST={}}
+function loadDlSt(){if(!TOKEN)return;api('dl_statuts').then(function(r){var m={};(r.statuts||[]).forEach(function(x){var k=dlk(x.c);if(k&&SVL[x.s])m[k]={s:x.s,u:x.u||'',d:x.d||''}});
+  Object.keys(DLST).forEach(function(k){if(DLST[k].loc&&!m[k])m[k]=DLST[k]});DLST=m;dlSave();if(!$('v-dl').hidden)renderDL()}).catch(function(){})}
+function setDlSt(c,s){var k=dlk(c),old=DLST[k],nw=old&&old.s===s?null:{s:s,u:ME,d:isoToday()};
+  if(nw&&s==='vdu'&&!confirm('Marquer '+c+' comme vendue ?'))return;
+  if(nw)DLST[k]=nw;else delete DLST[k];dlSave();renderDL();
+  var m=$('dlmsg');function say(t,bad){if(m){m.textContent=t;m.style.color=bad?'var(--crit)':'var(--ok)'}}
+  if(!TOKEN){if(nw)nw.loc=1;dlSave();renderDL();say('Enregistré sur cet appareil seulement (pas de connexion à la feuille).',true);return}
+  api('dl_statut',{c:c,s:nw?s:''}).then(function(){say(nw?c+' : '+SVL[s]:c+' : statut retiré')}).catch(function(e){if(nw){nw.loc=1;dlSave();renderDL()}say('Pas enregistré dans la feuille ('+e.message+') : gardé sur cet appareil seulement.',true)})}
 function addM(d,n){var x=new Date(d);x.setMonth(x.getMonth()+n);return x}
 function dlInfo(v){if(/vendu/i.test(v.code||''))return {ok:false,sold:true,days:999999};if(v.ann)return {ok:false,ann:true,days:999998};var mc=parseIso(v.mc);if(!mc)return {ok:false,nod:true,days:99999};var dt=addM(mc,4),okD=dt<=TODAY,kmOk=v.km==null?null:v.km>4000;
   return {dt:dt,okD:okD,kmOk:kmOk,ok:okD&&kmOk!==false,days:Math.ceil((dt-TODAY)/864e5)}}
@@ -520,16 +540,23 @@ function dlCard(v){var i=v._dl;
   h+='</div>';
   var w=[['Où',v.lieu],['Client',v.cu],['Matricule',v.mat],['Remarque',v.rem||v.an]].filter(function(x){return x[1]});
   if(w.length)h+='<div class="where">'+w.map(function(x){return '<b>'+x[0]+' :</b> '+esc(x[1])}).join('<br>')+'</div>';
+  if(i.ok){var st=dlSt(v);h+='<div class="svr" role="group" aria-label="Statut de mise en vente">'+SVK.map(function(k){return '<button type="button" class="svb s-'+k+'" data-sv="'+k+'" data-c="'+esc(v.c)+'" aria-pressed="'+(st&&st.s===k)+'">'+SVL[k]+'</button>'}).join('')+'</div>'
+    +(st?'<div class="svm">'+SVL[st.s]+(st.u?' par '+esc(st.u):'')+(st.d?' le '+fmtDate(st.d):'')+(st.loc?' · enregistré sur cet appareil seulement':'')+'</div>':'')}
   return h+'</div>'}
 function renderDL(){
   if(!$('dlq')){$('v-dl').innerHTML='<input id="dlq" type="search" placeholder="Modèle, châssis, plaques, client…" autocomplete="off" style="width:100%;margin-top:12px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)">'
-    +'<p class="hint" style="margin:8px 0 0">Une voiture Dimaloc peut être mise en vente 4 mois après la 1ère mise en circulation et avec plus de 4 000 km. Les voitures vendables sont en bleu et en premier.</p><div class="chips"><button class="chip" id="dlall" type="button" aria-pressed="false">Afficher aussi les annulées et vendues</button></div><div class="count"><span id="dlcount"></span></div><div class="list" id="dllist"></div>';
+    +'<p class="hint" style="margin:8px 0 0">Une voiture Dimaloc peut être mise en vente 4 mois après la 1ère mise en circulation et avec plus de 4 000 km. Les voitures vendables sont en bleu et en premier.</p><div class="chips" id="dlsv"></div><div class="chips"><button class="chip" id="dlall" type="button" aria-pressed="false">Afficher aussi les annulées et vendues</button></div><p class="amsg" id="dlmsg" role="status" style="margin:4px 0 0;font-size:13px"></p><div class="count"><span id="dlcount"></span></div><div class="list" id="dllist"></div>';
     $('dlq').oninput=function(){DLQ=this.value;renderDL()};
-    $('dlall').onclick=function(){DLALL=!DLALL;this.setAttribute('aria-pressed',DLALL);renderDL()}}
+    $('dlall').onclick=function(){DLALL=!DLALL;this.setAttribute('aria-pressed',DLALL);renderDL()};
+    $('dlsv').onclick=function(e){var b=e.target.closest('[data-f]');if(!b)return;DLF=b.getAttribute('data-f');renderDL()};
+    $('dllist').onclick=function(e){var b=e.target.closest('[data-sv]');if(!b)return;setDlSt(b.getAttribute('data-c'),b.getAttribute('data-sv'))}}
   var q=norm(DLQ).trim();
   DL.forEach(function(v){v._dl=dlInfo(v)});
   var act=DL.filter(function(v){return !(v._dl.sold||v._dl.ann)});
-  var r=(DLALL?DL:act).filter(function(v){return !q||q==='anura'||q==='dimaloc'||norm([v.m,v.c,v.pl,v.cu,v.lieu,v.code,v.mat].join(' ')).indexOf(q)>=0});
+  var vend=DL.filter(function(v){return v._dl.ok}),cnt={todo:0,all:vend.length};SVK.forEach(function(k){cnt[k]=0});
+  vend.forEach(function(v){var st=dlSt(v);cnt[st?st.s:'todo']++});
+  $('dlsv').innerHTML=[['',"Toutes",act.length],['todo','À traiter',cnt.todo]].concat(SVK.map(function(k){return [k,SVL[k],cnt[k]]})).map(function(x){return '<button class="chip" type="button" data-f="'+x[0]+'" aria-pressed="'+(DLF===x[0])+'">'+x[1]+'<b>'+x[2]+'</b></button>'}).join('');
+  var r=(DLALL?DL:act).filter(function(v){if(!DLF)return true;if(!v._dl.ok)return false;var st=dlSt(v);return DLF==='todo'?!st:!!st&&st.s===DLF}).filter(function(v){return !q||q==='anura'||q==='dimaloc'||norm([v.m,v.c,v.pl,v.cu,v.lieu,v.code,v.mat].join(' ')).indexOf(q)>=0});
   r.sort(function(a,b){var x=a._dl,y=b._dl;if(x.ok!==y.ok)return x.ok?-1:1;if(x.ok)return (a.mc||'').localeCompare(b.mc||'');return x.days-y.days});
   var n=DL.filter(function(v){return v._dl.ok}).length,s=DL.filter(function(v){return !v._dl.ok&&!v._dl.nod&&v._dl.days<=30&&v._dl.days>0}).length;
   $('dlcount').textContent=DL.length?(n+' vendable'+(n>1?'s':'')+' maintenant · '+s+' dans les 30 prochains jours · '+act.length+' en cours'+(DLALL?' · '+(DL.length-act.length)+' annulées ou vendues':'')):'';
@@ -924,7 +951,7 @@ function loadApi(){
   TOKEN='';$('admin').hidden=true;if(!KEY)return;
   getJson('config.json').then(function(c){API=(c&&c.api)||'';if(!API)return;
     return getJson('api.enc').then(function(e){return crypto.subtle.importKey('raw',KEY,'AES-GCM',false,['decrypt']).then(function(k){return crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(e.iv)},k,b64d(e.ct))})})
-      .then(function(b){TOKEN=JSON.parse(DEC.decode(b)).token||'';$('admin').hidden=!TOKEN||ADMINS.indexOf(ME)<0;if(CUR&&$('sheet').classList.contains('on')&&CUR._i!=null)openSheet(CUR._i)});
+      .then(function(b){TOKEN=JSON.parse(DEC.decode(b)).token||'';loadDlSt();$('admin').hidden=!TOKEN||ADMINS.indexOf(ME)<0;if(CUR&&$('sheet').classList.contains('on')&&CUR._i!=null)openSheet(CUR._i)});
   }).catch(function(){});
 }
 function api(action,p){
