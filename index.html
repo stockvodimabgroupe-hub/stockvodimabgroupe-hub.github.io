@@ -679,6 +679,7 @@ function renderComm(){
 function commVendeur(r){
   if(r.sansNom)return '<div class="panel"><p>Votre compte n’est pas encore relié à un nom de vendeur. Demandez à Ramon ou Seid de le renseigner dans « Utilisateurs ».</p></div>';
   var m=r.moi,h='';
+  h+='<div class="panel" style="border-left:4px solid #0b2a5b"><h2 style="margin-top:0">Envoyer un contrat</h2><p style="margin:0 0 6px">Envoyez le <b>contrat de vente</b> et la <b>feuille de commission</b> (PDF) en un seul e-mail à :</p><ul style="margin:0 0 8px;padding-left:18px"><li>stockvodimabgroupe@gmail.com</li><li>seid.memic@dimab.ch</li><li>ramon.dasilva@dimab.ch</li></ul><p class="hint" style="margin:0">Ramon vérifie uniquement la saisie des données dans l’application. La validation du paiement des commissions est exclusivement du ressort de Seid Memic.</p></div>';
   h+='<div class="panel comhero">'+wmark()+'<div class="hint" style="color:#cfd9ee">Ma commission (ventes acceptées) · '+perLbl(r.periode)+'</div><div class="big">'+chf(m.com)+'</div>'
     +(m.comPrevue?'<div class="hint" style="color:#cfd9ee">+ '+chf(m.comPrevue)+' en attente de validation</div>':'')+'</div>';
   h+='<div class="kpis"><div><small>Contrats envoyés</small><b>'+m.contrats+'</b></div><div><small>Chiffre d’affaires TTC</small><b>'+chf(m.ca)+'</b></div><div><small>Véhicules vendus</small><b>'+m.vendus+'</b></div><div><small>Véhicules achetés</small><b>'+m.achetes+'</b></div></div>';
