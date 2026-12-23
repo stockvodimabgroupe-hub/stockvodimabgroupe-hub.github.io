@@ -264,7 +264,7 @@ header.top .tabs button[aria-selected=false]{color:rgba(255,255,255,.88)}
         <button role="tab" id="tab-list" aria-selected="true">Liste</button>
         <button role="tab" id="tab-ateliers" aria-selected="false">Ateliers</button>
         <button role="tab" id="tab-roues" aria-selected="false">Roues</button>
-        <button role="tab" id="tab-stats" aria-selected="false">Stats</button>
+        <button role="tab" id="tab-stats" aria-selected="false">Stats</button><button role="tab" id="tab-rank" aria-selected="false">Classement</button>
         <button role="tab" id="tab-comm" aria-selected="false">Commission</button>
         <button role="tab" id="tab-exp" aria-selected="false">Expertise</button>
         <button role="tab" id="tab-dl" aria-selected="false">Dimaloc</button>
@@ -314,7 +314,7 @@ header.top .tabs button[aria-selected=false]{color:rgba(255,255,255,.88)}
     <p class="hint">Voitures en stock dont les roues d'hiver sont stockées chez nous. Tapez un modèle (X1, M135…) dans la recherche.</p>
     <div class="list" id="rlist"></div>
   </section>
-  <section id="v-stats" hidden></section>
+  <section id="v-rank" hidden></section><section id="v-stats" hidden></section>
   <section id="v-comm" hidden></section>
   <section id="v-exp" hidden>
     <div class="chips" id="ehor"></div>
@@ -460,7 +460,7 @@ function renderRoues(){
   $('rcount').textContent=r.length+' sur '+all.length+' voitures avec roues d’hiver stockées';
   $('rlist').innerHTML=r.length?r.map(qcard).join(''):'<div class="empty">Aucune voiture ne correspond.</div>';
 }
-function renderAll(){renderFilters();renderList();if(!$('v-ateliers').hidden)renderAteliers();if(!$('v-roues').hidden)renderRoues();if(!$('v-stats').hidden)renderStats();if(!$('v-comm').hidden)renderComm();if(!$('v-exp').hidden)renderExp()}
+function renderAll(){renderFilters();renderList();if(!$('v-ateliers').hidden)renderAteliers();if(!$('v-roues').hidden)renderRoues();if(!$('v-stats').hidden)renderStats();if(!$('v-rank').hidden)renderRank();if(!$('v-comm').hidden)renderComm();if(!$('v-exp').hidden)renderExp()}
 
 function bars(items,max,cls,attr){
   return items.map(function(it){
@@ -758,17 +758,47 @@ $('v-comm').onclick=function(e){
     var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download='commissions_'+CMP+'.csv';a.click();return}
 };
 $('v-comm').onchange=function(e){if(e.target.id==='cm-per'){CMP=e.target.value;CMD=null;loadComm(CMP)}};
+function renderRank(){
+  var h='';
+  // period + people filters
+  h+='<div class="chips" id="cpchips">'
+   +[['all','Tout'],['12','12 mois'],['3','3 mois']].map(function(x){return '<button class="chip" data-p="'+x[0]+'" aria-pressed="'+(CP===x[0])+'">'+x[1]+'</button>'}).join('')
+   +'<button class="chip" id="cppeople" aria-pressed="'+CPEOPLE+'">Personnes seulement</button></div>';
+  // buyers
+  var by={};DATA.forEach(function(v){if(!v.ac||!inPeriod(v.r))return;if(CPEOPLE&&NONPERS[v.ac])return;
+    var r=by[v.ac]||(by[v.ac]={n:0,s:0});r.n++;if(v.dv)r.s++});
+  var bl=Object.keys(by).map(function(k){return [k,by[k].n,by[k].s]}).sort(function(a,b){return b[1]-a[1]||b[2]-a[2]}).slice(0,10);
+  var bmax=bl.length?bl[0][1]:1;
+  h+='<div class="panel"><h2>Meilleurs acheteurs</h2>'+bl.map(function(x,i){
+    var rate=x[1]?Math.round(x[2]/x[1]*100):0, bd=[];
+    if(x[1]>=100)bd.push('100 achats');else if(x[1]>=50)bd.push('50 achats');
+    if(x[1]>=20&&rate>=80)bd.push('Taux de vente 80 %+');
+    var lvl=x[1]>=100?'Or':x[1]>=50?'Argent':x[1]>=20?'Bronze':'';
+    return '<div class="rk">'+medal(i)+'<div><div class="nm">'+esc(x[0])+(lvl?'<span class="lvl">'+lvl+'</span>':'')+'</div><div class="sb">'+x[2]+' vendues sur '+x[1]+' achetées ('+rate+' %)</div><div class="tr"><i style="width:'+Math.max(2,x[1]/bmax*100)+'%"></i></div>'+(bd.length?'<div class="bdg">'+bd.map(function(b){return '<span>'+b+'</span>'}).join('')+'</div>':'')+'</div><div class="nb">'+x[1]+'<small>achats</small></div></div>'}).join('')
+   +'<p class="hint" style="margin:10px 0 0">Classement par nombre de voitures achetées et part déjà vendue. Le bénéfice sera ajouté quand les prix d’achat seront disponibles.</p></div>';
+  // sellers
+  var sv={};DATA.forEach(function(v){if(!v.dv||!v.ve||!inPeriod(v.dv))return;if(CPEOPLE&&NONPERS[v.ve])return;
+    var r=sv[v.ve]||(sv[v.ve]={n:0,ca:0});r.n++;r.ca+=(v.pv||0)});
+  var sl=Object.keys(sv).map(function(k){return [k,sv[k].n,sv[k].ca]}).sort(function(a,b){return b[1]-a[1]||b[2]-a[2]}).slice(0,10);
+  var smax=sl.length?sl[0][1]:1;
+  h+='<div class="panel"><h2>Meilleurs vendeurs</h2>'+sl.map(function(x,i){
+    var lvl=x[1]>=100?'Or':x[1]>=50?'Argent':x[1]>=20?'Bronze':'';
+    return '<div class="rk">'+medal(i)+'<div><div class="nm">'+esc(x[0])+(lvl?'<span class="lvl">'+lvl+'</span>':'')+'</div><div class="sb">CHF '+chf0(x[2])+' vendus</div><div class="tr"><i style="width:'+Math.max(2,x[1]/smax*100)+'%"></i></div></div><div class="nb">'+x[1]+'<small>ventes</small></div></div>'}).join('')+'</div>';
+  $('v-rank').innerHTML=h;
+}
+$('v-rank').onclick=function(e){var b=e.target.closest('button');if(!b)return;if(b.dataset.p)CP=b.dataset.p;else if(b.id==='cppeople')CPEOPLE=!CPEOPLE;else return;renderRank()};
 function show(tab){
-  ['list','ateliers','roues','stats','comm','exp','dl'].forEach(function(t){
+  ['list','ateliers','roues','stats','rank','comm','exp','dl'].forEach(function(t){
     $('v-'+t).hidden=(t!==tab);$('tab-'+t).setAttribute('aria-selected',t===tab)});
-  $('filters').hidden=(tab==='stats'||tab==='comm'||tab==='exp'||tab==='dl');$('lf').hidden=(tab!=='list');
-  if(tab==='ateliers')renderAteliers();if(tab==='roues')renderRoues();if(tab==='stats')renderStats();if(tab==='comm')renderComm();if(tab==='exp')renderExp();if(tab==='dl')renderDL();
+  $('filters').hidden=(tab==='stats'||tab==='rank'||tab==='comm'||tab==='exp'||tab==='dl');$('lf').hidden=(tab!=='list');
+  if(tab==='ateliers')renderAteliers();if(tab==='roues')renderRoues();if(tab==='stats')renderStats();if(tab==='rank')renderRank();if(tab==='comm')renderComm();if(tab==='exp')renderExp();if(tab==='dl')renderDL();
   window.scrollTo(0,0);
 }
 $('tab-list').onclick=function(){show('list')};
 $('tab-ateliers').onclick=function(){show('ateliers')};
 $('tab-roues').onclick=function(){show('roues')};
 $('tab-stats').onclick=function(){show('stats')};
+$('tab-rank').onclick=function(){show('rank')};
 $('tab-comm').onclick=function(){show('comm')};
 $('tab-exp').onclick=function(){show('exp')};
 $('tab-dl').onclick=function(){show('dl')};
@@ -1024,8 +1054,8 @@ function setPerms(){
   TOKEN=(ROLE==='admin'||ROLE==='editeur')?'edit':'';
   $('admin').hidden=ROLE!=='admin';
   $('tab-comm').textContent=ROLE==='admin'?'Contrats':'Mon espace';CMD=null;
-  var HID={vendeur:['stats'],editeur:['comm'],sav:['stats','comm','dl'],carrosserie:['ateliers','roues','stats','comm','exp','dl']}[ROLE]||[];
-  ['ateliers','roues','stats','comm','exp','dl'].forEach(function(id){var t=$('tab-'+id);if(!t)return;var h=HID.indexOf(id)>=0;t.hidden=h;if(h&&t.getAttribute('aria-selected')==='true')$('tab-list').click()});
+  var HID={vendeur:['stats','rank'],editeur:['comm'],sav:['stats','rank','comm','dl'],carrosserie:['ateliers','roues','stats','rank','comm','exp','dl']}[ROLE]||[];
+  ['ateliers','roues','stats','rank','comm','exp','dl'].forEach(function(id){var t=$('tab-'+id);if(!t)return;var h=HID.indexOf(id)>=0;t.hidden=h;if(h&&t.getAttribute('aria-selected')==='true')$('tab-list').click()});
   loadDlSt();
   if(CUR&&$('sheet').classList.contains('on')&&CUR._i!=null)openSheet(CUR._i);
 }
