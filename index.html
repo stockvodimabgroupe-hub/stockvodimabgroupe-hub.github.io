@@ -766,7 +766,11 @@ $('v-comm').onclick=function(e){
     var ch={},n=0;Object.keys(nv).forEach(function(k){if(String(nv[k])!==String(ov[k])){ch[k]=nv[k];n++}});
     if(!n){cmMsg(id3,'Aucun changement.',true);return}
     b.disabled=true;api('c_edit',{id:id3,f:ch}).then(function(){CMOPEN='';cmReload(id3,'Contrat modifié.')}).catch(function(x){b.disabled=false;cmMsg(id3,'Pas enregistré : '+x.message,true)});return}
-  if(b.id==='cm-csv'){var rows=[['ID','Type','Statut','Vendeur','Contrat','Date','Client','Modele','Chassis','Prix base TTC','Livraison','Periode','Commission']].concat(CMD.contrats.map(function(c){return [c.id,c.type,c.statut,c.vendeur,c.num,c.date,c.client,c.modele,c.c,c.ttc,c.liv,c.periode,c.com]}));
+  if(b.id==='cm-csv'){var n2=function(x){return x==null||x===''?'':String(x).replace('.',',')};var d2=function(x){var m=String(x||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+'.'+m[2]+'.'+m[1]:(x||'')};
+    var rows=[['ID','Type','Statut','Vendeur','Contrat','Date contrat','Client','Modele','Chassis','Prix base TTC','Prix base HT','Livraison prevue','Date livraison','Periode','Systeme','Feuille','Commission feuille','Criteres valides','Variable validee %','Variable a valider (max CHF)','Criteres manquants','Commission']].concat(CMD.contrats.map(function(c){
+      var nw=cmNew(c),ok=cmCodes(c),miss=nw?Object.keys(CR_PCT).filter(function(k){return ok.indexOf(k)<0}).map(function(k){return CR_LBL[k]}).join(', '):'';
+      var sys=c.type!=='Vente'?'':(nw?'Nouveau (1 % + criteres)':'Ancien (feuille)');
+      return [c.id,c.type,c.statut,c.vendeur,c.num,d2(c.date),c.client,c.modele,c.c,n2(c.ttc),n2(c.ht),d2(c.prevue),d2(c.liv),c.periode,sys,c.type==='Vente'?(c.feuille?'Oui':'Non'):'',n2(c.comFeuille),nw?ok.map(function(k){return CR_LBL[k]}).join(', '):'',nw?n2(cmVarPct(c)):'',nw?n2(cmVarRest(c)):'',miss,n2(c.com)]}));
     var csv=rows.map(function(r){return r.map(function(x){x=x==null?'':String(x);return /[;"\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x}).join(';')}).join('\n');
     var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download='commissions_'+CMP+'.csv';a.click();return}
 };
