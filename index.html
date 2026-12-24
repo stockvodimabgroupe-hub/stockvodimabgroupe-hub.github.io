@@ -659,7 +659,7 @@ async function loadCrit(){
 var CMD=null,CMP='',CMQ='tous',CMOPEN='';
 var CR_LBL={ASS:'Assurance',DAAPP:'DAAPP',OBJ:'Objectif',ESIG:'E-Signature',RSP:'Inside RSP',EOT:'EOT'};
 var CR_PCT={ASS:0.1,DAAPP:0.2,OBJ:0.4,ESIG:0.1,RSP:0.1,EOT:0.1};
-function perLbl(p){if(!p)return '—';var y=+p.slice(0,4),m=+p.slice(5,7),py=m===1?y-1:y,pm=m===1?12:m-1;return '21.'+('0'+pm).slice(-2)+'.'+py+' – 20.'+('0'+m).slice(-2)+'.'+y}
+function perLbl(p){if(!p)return '—';var y=+p.slice(0,4),m=+p.slice(5,7),py=m===1?y-1:y,pm=m===1?12:m-1;return '20.'+('0'+pm).slice(-2)+'.'+py+' – 19.'+('0'+m).slice(-2)+'.'+y}
 function chf(n){return n==null?'—':'CHF '+money(n)}
 function confBar(){return '<div class="confbar" role="note"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg><span>CONFIDENTIEL · '+esc(ME)+' · ne pas partager ni faire de capture</span></div>'}
 function wmark(){var t='CONFIDENTIEL · '+esc(ME.toUpperCase());return '<div class="wmark" aria-hidden="true"><span>'+t+'</span><span>'+t+'</span><span>'+t+'</span></div>'}
