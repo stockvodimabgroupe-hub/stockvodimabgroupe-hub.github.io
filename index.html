@@ -358,10 +358,11 @@ function filtered(){
   var r=base().filter(function(v){
     return (!S.co||grp(v)===S.co)&&(!S.ac||v.ac===S.ac)&&(!S.lr||v.lr===S.lr);
   });
-  var k=S.sort;
+  var k=S.sort,sv=S.st==='sold';   // « Vendus » : tri par date de vente
+  function dk(v){return sv?(v.dv||v.r||''):(v.r||v.dv||'')}
   r.sort(function(a,b){
-    if(k==='old')return (a.r||a.dv||'').localeCompare(b.r||b.dv||'');
-    if(k==='new')return (b.r||b.dv||'').localeCompare(a.r||a.dv||'');
+    if(k==='old')return dk(a).localeCompare(dk(b));
+    if(k==='new')return dk(b).localeCompare(dk(a));
     if(k==='km')return (a.km==null)-(b.km==null)||a.km-b.km;
     if(k==='kmd')return (a.km==null)-(b.km==null)||b.km-a.km;
     return (a.m||'').localeCompare(b.m||'');
