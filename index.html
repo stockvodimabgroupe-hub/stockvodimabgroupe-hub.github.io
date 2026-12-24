@@ -659,6 +659,14 @@ async function loadCrit(){
 var CMD=null,CMP='',CMQ='tous',CMOPEN='';
 var CR_LBL={ASS:'Assurance',DAAPP:'DAAPP',OBJ:'Objectif',ESIG:'E-Signature',RSP:'Inside RSP',EOT:'EOT'};
 var CR_PCT={ASS:0.1,DAAPP:0.2,OBJ:0.4,ESIG:0.1,RSP:0.1,EOT:0.1};
+function cmNew(c){var d=c.liv||c.prevue;return c.type==='Vente'&&c.statut!=='Refusé'&&c.statut!=='Annulé'&&(!d||d>='2027-01-01')}
+function cmCodes(c){return (c.crit||'').toUpperCase().split(/[\s,;]+/).filter(function(k){return CR_PCT[k]})}
+function cmVarPct(c){return Math.round(cmCodes(c).reduce(function(s,k){return s+CR_PCT[k]},0)*10)/10}
+function cmVarRest(c){return Math.round((c.ht||0)*(1-cmVarPct(c))/100*100)/100}
+function cmVarLine(c){if(!cmNew(c))return '';var ok=cmCodes(c),p=cmVarPct(c);
+  if(p>=1)return '<div class="hint" style="color:var(--ok);margin:4px 0 0">Variable complète : 1 % validé</div>';
+  var rest=Object.keys(CR_PCT).filter(function(k){return ok.indexOf(k)<0}).map(function(k){return CR_LBL[k]+' '+String(CR_PCT[k]).replace('.',',')+' %'}).join(' · ');
+  return '<div class="hint" style="color:var(--warn);margin:4px 0 0">Variable : '+String(p).replace('.',',')+' % / 1 % validé · reste à valider (max '+chf(cmVarRest(c))+') : '+rest+'</div>'}
 function perLbl(p){if(!p)return '—';var y=+p.slice(0,4),m=+p.slice(5,7),py=m===1?y-1:y,pm=m===1?12:m-1;return '20.'+('0'+pm).slice(-2)+'.'+py+' – 19.'+('0'+m).slice(-2)+'.'+y}
 function chf(n){return n==null?'—':'CHF '+money(n)}
 function confBar(){return '<div class="confbar" role="note"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg><span>CONFIDENTIEL · '+esc(ME)+' · ne pas partager ni faire de capture</span></div>'}
@@ -694,6 +702,7 @@ function ctrCard(c,admin){
   var h='<div class="ctr" data-cid="'+esc(c.id)+'"><div class="ctrh">'+tyBadge(c.type)+' '+stBadge(c.statut)+(c.liv?' <span class="badge b-neutral">Livré '+fmtDate(c.liv)+'</span>':'')+'<span class="hint" style="margin-left:auto">'+(c.date?fmtDate(c.date):'')+'</span></div>'
    +'<div style="font-weight:700;margin-top:6px">'+esc(c.modele||'')+'</div><div class="hint">'+(admin?esc(c.vendeur)+' · ':'')+esc(c.client||'')+' · châssis '+esc((c.c||'').slice(-7))+' · '+(c.type==='Vente'?'prix de base '+chf(c.ttc)+' TTC':'reprise '+chf(c.ttc))+'</div>';
   if(c.type==='Vente')h+='<div style="margin-top:4px;font-size:14px">Commission : <b>'+chf(c.com)+'</b> · période '+perLbl(c.periode)+(c.force?' (forcée)':'')+(c.feuille?' · feuille '+chf(c.comFeuille):'')+(c.crit?' · critères '+esc(c.crit):'')+'</div>';
+  h+=cmVarLine(c);
   if(c.rem)h+='<div class="hint" style="color:var(--crit)">'+esc(c.rem)+'</div>';
   if(c.type==='Vente'&&c.statut!=='Refusé'&&c.statut!=='Annulé')h+='<div class="livrow"><label for="liv-'+esc(c.id)+'">Date de livraison au client</label><div style="display:flex;gap:8px"><input type="date" id="liv-'+esc(c.id)+'" value="'+esc(c.liv||'')+'"><button class="abtn" data-liv="'+esc(c.id)+'" style="margin:0">OK</button></div>'+(!c.liv&&c.prevue?'<div class="hint">Prévue : '+fmtDate(c.prevue)+'</div>':'')+'</div>';
   if(admin)h+=ctrAdmin(c);
@@ -729,8 +738,10 @@ function commAdmin(r){
    +'</tbody><tfoot><tr><td><b>Total</b></td><td>'+tot.c+'</td><td>'+tot.v+'</td><td>'+tot.a+'</td><td>'+chf0(tot.ca)+'</td><td><b>'+money(tot.com)+'</b></td><td>'+money(tot.p)+'</td></tr></tfoot></table></div>'
    +'<p class="hint">Classement ventes : '+(r.rangVentes.map(function(n,i){return (i+1)+'. '+esc(n)}).join(' · ')||'—')+'<br>Classement achats : '+(r.rangAchats.map(function(n,i){return (i+1)+'. '+esc(n)}).join(' · ')||'—')+'</p>'
    +'<button class="abtn light" id="cm-csv">Exporter la période (CSV pour Excel)</button></div>';
-  var f=r.contrats.filter(function(c){return CMQ==='tous'||(CMQ==='av'&&c.statut==='À valider')||(CMQ==='v'&&c.type==='Vente')||(CMQ==='a'&&c.type==='Achat')});
-  h+='<div class="panel"><h2>Contrats</h2><div class="chips" style="margin-bottom:8px">'+[['av','À valider '+av.length],['tous','Tous'],['v','Ventes'],['a','Achats']].map(function(x){return '<button class="chip" data-cmq="'+x[0]+'" aria-pressed="'+(CMQ===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>'
+  var vv=r.contrats.filter(function(c){return cmNew(c)&&cmVarPct(c)<1}),vRest=vv.reduce(function(s,c){return s+cmVarRest(c)},0),vOk=r.contrats.filter(cmNew).reduce(function(s,c){return s+Math.round((c.ht||0)*cmVarPct(c))/100},0);
+  h+='<div class="panel" style="border-left:4px solid var(--warn)"><h2 style="margin-top:0">Partie variable (jusqu’à 1 %)</h2><p style="margin:0">Validée : <b>'+chf(Math.round(vOk*100)/100)+'</b> · Encore à valider : <b>'+vv.length+' contrat(s)</b>, au maximum <b>'+chf(Math.round(vRest*100)/100)+'</b></p><p class="hint" style="margin:6px 0 0">Pour valider : ouvrez le contrat → Modifier → cochez les critères remplis → Enregistrer.</p></div>';
+  var f=r.contrats.filter(function(c){return CMQ==='tous'||(CMQ==='var'&&cmNew(c)&&cmVarPct(c)<1)||(CMQ==='av'&&c.statut==='À valider')||(CMQ==='v'&&c.type==='Vente')||(CMQ==='a'&&c.type==='Achat')});
+  h+='<div class="panel"><h2>Contrats</h2><div class="chips" style="margin-bottom:8px">'+[['av','À valider '+av.length],['var','Variables à valider '+vv.length],['tous','Tous'],['v','Ventes'],['a','Achats']].map(function(x){return '<button class="chip" data-cmq="'+x[0]+'" aria-pressed="'+(CMQ===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>'
    +(f.length?f.map(function(c){return ctrCard(c,true)}).join(''):'<p class="hint">Aucun contrat.</p>')+'</div>';
   return h;
 }
