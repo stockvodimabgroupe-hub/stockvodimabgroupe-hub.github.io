@@ -688,7 +688,7 @@ function renderComm(){
 function commVendeur(r){
   if(r.sansNom)return '<div class="panel"><p>Votre compte n’est pas encore relié à un nom de vendeur. Demandez à Ramon ou Seid de le renseigner dans « Utilisateurs ».</p></div>';
   var m=r.moi,h='';
-  h+='<div class="panel" style="border-left:4px solid #0b2a5b"><h2 style="margin-top:0">Envoyer un contrat</h2><p style="margin:0 0 6px">Envoyez le <b>contrat de vente</b> et la <b>feuille de commission</b> (PDF) en un seul e-mail à :</p><ul style="margin:0 0 8px;padding-left:18px"><li>stockvodimabgroupe@gmail.com</li><li>seid.memic@dimab.ch</li><li>ramon.dasilva@dimab.ch</li></ul><p class="hint" style="margin:0">Ramon vérifie uniquement la saisie des données dans l’application. La validation du paiement des commissions est exclusivement du ressort de Seid Memic.</p></div>';
+  h+='<div class="panel" style="border-left:4px solid #0b2a5b"><h2 style="margin-top:0">Envoyer un contrat</h2><p style="margin:0 0 6px">Envoyez le <b>contrat de vente</b> (PDF) en un seul e-mail à :</p><ul style="margin:0 0 8px;padding-left:18px"><li>stockvodimabgroupe@gmail.com</li><li>seid.memic@dimab.ch</li><li>ramon.dasilva@dimab.ch</li></ul><p class="hint" style="margin:0">Ramon vérifie uniquement la saisie des données dans l’application. La validation du paiement des commissions est exclusivement du ressort de Seid Memic.</p></div>';
   h+='<div class="panel comhero">'+wmark()+'<div class="hint" style="color:#cfd9ee">Ma commission (ventes acceptées) · '+perLbl(r.periode)+'</div><div class="big">'+chf(m.com)+'</div>'
     +(m.comPrevue?'<div class="hint" style="color:#cfd9ee">+ '+chf(m.comPrevue)+' en attente de validation</div>':'')+'</div>';
   h+='<div class="kpis"><div><small>Contrats envoyés</small><b>'+m.contrats+'</b></div><div><small>Chiffre d’affaires TTC</small><b>'+chf(m.ca)+'</b></div><div><small>Véhicules vendus</small><b>'+m.vendus+'</b></div><div><small>Véhicules achetés</small><b>'+m.achetes+'</b></div></div>';
@@ -702,7 +702,7 @@ function commVendeur(r){
 function ctrCard(c,admin){
   var h='<div class="ctr" data-cid="'+esc(c.id)+'"><div class="ctrh">'+tyBadge(c.type)+' '+stBadge(c.statut)+(c.liv?' <span class="badge b-neutral">Livré '+fmtDate(c.liv)+'</span>':'')+'<span class="hint" style="margin-left:auto">'+(c.date?fmtDate(c.date):'')+'</span></div>'
    +'<div style="font-weight:700;margin-top:6px">'+esc(c.modele||'')+'</div><div class="hint">'+(admin?esc(c.vendeur)+' · ':'')+esc(c.client||'')+' · châssis '+esc((c.c||'').slice(-7))+' · '+(c.type==='Vente'?'prix de base '+chf(c.ttc)+' TTC':'reprise '+chf(c.ttc))+'</div>';
-  if(c.type==='Vente')h+='<div style="margin-top:4px;font-size:14px">Commission : <b>'+chf(c.com)+'</b> · période '+perLbl(c.periode)+(c.force?' (forcée)':'')+(c.feuille?' · feuille '+chf(c.comFeuille):'')+(c.crit?' · critères '+esc(c.crit):'')+'</div>';
+  if(c.type==='Vente')h+='<div style="margin-top:4px;font-size:14px">Commission : <b>'+chf(c.com)+'</b> · période '+perLbl(c.periode)+(c.force?' (forcée)':'')+''+(c.crit?' · critères '+esc(c.crit):'')+'</div>';
   h+=cmVarLine(c);
   if(c.rem)h+='<div class="hint" style="color:var(--crit)">'+esc(c.rem)+'</div>';
   if(c.type==='Vente'&&c.statut!=='Refusé'&&c.statut!=='Annulé')h+='<div class="livrow"><label for="liv-'+esc(c.id)+'">Date de livraison au client</label><div style="display:flex;gap:8px"><input type="date" id="liv-'+esc(c.id)+'" value="'+esc(c.liv||'')+'"><button class="abtn" data-liv="'+esc(c.id)+'" style="margin:0">OK</button></div>'+(!c.liv&&c.prevue?'<div class="hint">Prévue : '+fmtDate(c.prevue)+'</div>':'')+'</div>';
@@ -723,8 +723,8 @@ function ctrAdmin(c){
      +'<label for="ce-ttc">Prix de base TTC (CHF)</label><input id="ce-ttc" inputmode="decimal" value="'+(c.ttc==null?'':c.ttc)+'">'
      +'<label for="ce-liv">Date de livraison</label><input id="ce-liv" type="date" value="'+esc(c.liv||'')+'">'
      +'<label for="ce-force">Mois de comptabilisation forcé (AAAA-MM, vide = selon la livraison)</label><input id="ce-force" placeholder="2027-02" value="'+esc(c.force||'')+'">'
-     +'<label for="ce-comf">Commission de la feuille (livraisons jusqu’au 31.12.2026)</label><input id="ce-comf" inputmode="decimal" value="'+(c.comFeuille==null?'':c.comFeuille)+'">'
-     +'<div class="hint" style="margin-top:8px">Critères (dès 2027)</div><div class="chips">'+Object.keys(CR_LBL).map(function(k){return '<button class="chip" data-crk="'+k+'" aria-pressed="'+(sel.indexOf(k)>=0)+'">'+CR_LBL[k]+' '+CR_PCT[k]+' %</button>'}).join('')+'</div>'
+     +'<input type="hidden" id="ce-comf" value="'+(c.comFeuille==null?'':c.comFeuille)+'">'
+     +'<div class="hint" style="margin-top:8px">Critères remplis</div><div class="chips">'+Object.keys(CR_LBL).map(function(k){return '<button class="chip" data-crk="'+k+'" aria-pressed="'+(sel.indexOf(k)>=0)+'">'+CR_LBL[k]+' '+CR_PCT[k]+' %</button>'}).join('')+'</div>'
      +'<label for="ce-rem">Remarque</label><input id="ce-rem" value="'+esc(c.rem||'')+'">'
      +'<button class="abtn" data-csave="'+esc(c.id)+'">Enregistrer</button></div>';
   }
@@ -767,10 +767,10 @@ $('v-comm').onclick=function(e){
     if(!n){cmMsg(id3,'Aucun changement.',true);return}
     b.disabled=true;api('c_edit',{id:id3,f:ch}).then(function(){CMOPEN='';cmReload(id3,'Contrat modifié.')}).catch(function(x){b.disabled=false;cmMsg(id3,'Pas enregistré : '+x.message,true)});return}
   if(b.id==='cm-csv'){var n2=function(x){return x==null||x===''?'':String(x).replace('.',',')};var d2=function(x){var m=String(x||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+'.'+m[2]+'.'+m[1]:(x||'')};
-    var rows=[['ID','Type','Statut','Vendeur','Contrat','Date contrat','Client','Modele','Chassis','Prix base TTC','Prix base HT','Livraison prevue','Date livraison','Periode','Systeme','Feuille','Commission feuille','Criteres valides','Variable validee %','Variable a valider (max CHF)','Criteres manquants','Commission']].concat(CMD.contrats.map(function(c){
+    var rows=[['ID','Type','Statut','Vendeur','Contrat','Date contrat','Client','Modele','Chassis','Prix base TTC','Prix base HT','Livraison prevue','Date livraison','Periode','Criteres valides','Variable validee %','Variable a valider (max CHF)','Criteres manquants','Commission']].concat(CMD.contrats.map(function(c){
       var nw=cmNew(c),ok=cmCodes(c),miss=nw?Object.keys(CR_PCT).filter(function(k){return ok.indexOf(k)<0}).map(function(k){return CR_LBL[k]}).join(', '):'';
       var sys=c.type!=='Vente'?'':(nw?'Nouveau (1 % + criteres)':'Ancien (feuille)');
-      return [c.id,c.type,c.statut,c.vendeur,c.num,d2(c.date),c.client,c.modele,c.c,n2(c.ttc),n2(c.ht),d2(c.prevue),d2(c.liv),c.periode,sys,c.type==='Vente'?(c.feuille?'Oui':'Non'):'',n2(c.comFeuille),nw?ok.map(function(k){return CR_LBL[k]}).join(', '):'',nw?n2(cmVarPct(c)):'',nw?n2(cmVarRest(c)):'',miss,n2(c.com)]}));
+      return [c.id,c.type,c.statut,c.vendeur,c.num,d2(c.date),c.client,c.modele,c.c,n2(c.ttc),n2(c.ht),d2(c.prevue),d2(c.liv),c.periode,nw?ok.map(function(k){return CR_LBL[k]}).join(', '):'',nw?n2(cmVarPct(c)):'',nw?n2(cmVarRest(c)):'',miss,n2(c.com)]}));
     var csv=rows.map(function(r){return r.map(function(x){x=x==null?'':String(x);return /[;"\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x}).join(';')}).join('\n');
     var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download='commissions_'+CMP+'.csv';a.click();return}
 };
