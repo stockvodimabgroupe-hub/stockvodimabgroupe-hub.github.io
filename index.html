@@ -658,7 +658,7 @@ async function loadCrit(){
 }
 /* ===== Contrats et commissions (lus dans l'onglet « Contrats » via le serveur) ===== */
 var CMD=null,CMP='',CMQ='tous',CMOPEN='';
-var CR_LBL={ASS:'Assurance',DAAPP:'DAAPP',OBJ:'Objectif',ESIG:'E-Signature',RSP:'Inside RSP',EOT:'EOT'};
+var CR_LBL={ASS:'Assurances ≥ 25 %',DAAPP:'DAPP 100 %',OBJ:'Objectif de vente ≥ 100 %',ESIG:'Signature digitale ≥ 50 %',RSP:'Signature INSIDE / RSP',EOT:'Traitement des EOT'};
 var CR_PCT={ASS:0.1,DAAPP:0.2,OBJ:0.4,ESIG:0.1,RSP:0.1,EOT:0.1};
 function cmNew(c){var d=c.liv||c.prevue;return c.type==='Vente'&&c.statut!=='Refusé'&&c.statut!=='Annulé'&&(!d||d>='2027-01-01')}
 function cmCodes(c){return (c.crit||'').toUpperCase().split(/[\s,;]+/).filter(function(k){return CR_PCT[k]})}
@@ -668,7 +668,12 @@ function cmVarLine(c){if(!cmNew(c))return '';var ok=cmCodes(c),p=cmVarPct(c);
   if(p>=1)return '<div class="hint" style="color:var(--ok);margin:4px 0 0">Variable complète : 1 % validé</div>';
   var rest=Object.keys(CR_PCT).filter(function(k){return ok.indexOf(k)<0}).map(function(k){return CR_LBL[k]+' '+String(CR_PCT[k]).replace('.',',')+' %'}).join(' · ');
   return '<div class="hint" style="color:var(--warn);margin:4px 0 0">Variable : '+String(p).replace('.',',')+' % / 1 % validé · reste à valider (max '+chf(cmVarRest(c))+') : '+rest+'</div>'}
-function perLbl(p){if(!p)return '—';var y=+p.slice(0,4),m=+p.slice(5,7),py=m===1?y-1:y,pm=m===1?12:m-1;return '20.'+('0'+pm).slice(-2)+'.'+py+' – 19.'+('0'+m).slice(-2)+'.'+y}
+var TRI={1:['01.01','31.03','avril'],2:['01.04','30.06','juillet'],3:['01.07','30.09','octobre'],4:['01.10','31.12','janvier']};
+function perLbl(p){if(!p)return '—';var t=String(p).match(/^(\d{4})-T([1-4])$/);if(t){var q=TRI[t[2]];return 'T'+t[2]+' '+t[1]+' · '+q[0]+'.'+t[1]+' – '+q[1]+'.'+t[1]}
+  var y=+p.slice(0,4),m=+p.slice(5,7),py=m===1?y-1:y,pm=m===1?12:m-1;return '20.'+('0'+pm).slice(-2)+'.'+py+' – 19.'+('0'+m).slice(-2)+'.'+y}
+function payLbl(p){var t=String(p||'').match(/^(\d{4})-T([1-4])$/);return t?'décompte versé en '+TRI[t[2]][2]+' '+(t[2]==='4'?+t[1]+1:t[1]):''}
+function bonPct(b){return Math.round(((b&&b.codes)||[]).reduce(function(s,k){return s+(CR_PCT[k]||0)},0)*10)/10}
+function pct(n){return String(n).replace('.',',')+' %'}
 function chf(n){return n==null?'—':'CHF '+money(n)}
 function confBar(){return '<div class="confbar" role="note"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg><span>CONFIDENTIEL · '+esc(ME)+' · ne pas partager ni faire de capture</span></div>'}
 function wmark(){var t='CONFIDENTIEL · '+esc(ME.toUpperCase());return '<div class="wmark" aria-hidden="true"><span>'+t+'</span><span>'+t+'</span><span>'+t+'</span></div>'}
@@ -689,22 +694,25 @@ function commVendeur(r){
   if(r.sansNom)return '<div class="panel"><p>Votre compte n’est pas encore relié à un nom de vendeur. Demandez à Ramon ou Seid de le renseigner dans « Utilisateurs ».</p></div>';
   var m=r.moi,h='';
   h+='<div class="panel" style="border-left:4px solid #0b2a5b"><h2 style="margin-top:0">Envoyer un contrat</h2><p style="margin:0 0 6px">Envoyez le <b>contrat de vente</b> (PDF) en un seul e-mail à :</p><ul style="margin:0 0 8px;padding-left:18px"><li>stockvodimabgroupe@gmail.com</li><li>seid.memic@dimab.ch</li><li>ramon.dasilva@dimab.ch</li></ul><p class="hint" style="margin:0">Ramon vérifie uniquement la saisie des données dans l’application. La validation du paiement des commissions est exclusivement du ressort de Seid Memic.</p></div>';
-  h+='<div class="panel comhero">'+wmark()+'<div class="hint" style="color:#cfd9ee">Ma commission (ventes acceptées) · '+perLbl(r.periode)+'</div><div class="big">'+chf(m.com)+'</div>'
-    +(m.comPrevue?'<div class="hint" style="color:#cfd9ee">+ '+chf(m.comPrevue)+' en attente de validation</div>':'')+'</div>';
+  var bm=m.bonus||{codes:[],leasing:0,assur:0,malus:0,avance:0},bp=bonPct(bm);
+  h+='<div class="panel comhero">'+wmark()+'<div class="hint" style="color:#cfd9ee">Ma rémunération variable · '+perLbl(r.periode)+' · '+payLbl(r.periode)+'</div><div class="big">'+chf(m.total!=null?m.total:m.com)+'</div>'
+    +'<div class="hint" style="color:#cfd9ee">Ventes '+pct(Math.round((1+bp)*10)/10)+' : '+chf(m.com)+(bm.leasing?' · leasing '+chf(bm.leasing):'')+(bm.assur?' · assurances '+chf(bm.assur):'')+(bm.malus?' · malus Mystery Shopper − '+chf(bm.malus):'')+'</div>'
+    +(m.avances?'<div class="hint" style="color:#cfd9ee">Avances du trimestre : '+chf(m.avances)+' · solde : '+chf(m.solde)+'</div>':'')+'</div>';
+  h+='<div class="panel"><h2>Mes objectifs du trimestre</h2><p class="hint" style="margin:0 0 6px">1 % fixe sur le prix de vente net hors TVA, + bonus jusqu’à 1 % selon les objectifs atteints (validés par Seid Memic).</p><ul style="margin:0;padding-left:18px">'
+    +Object.keys(CR_PCT).map(function(k){var ok=bm.codes.indexOf(k)>=0;return '<li style="color:'+(ok?'var(--ok)':'inherit')+'">'+(ok?'✓ ':'○ ')+CR_LBL[k]+' · '+pct(CR_PCT[k])+'</li>'}).join('')+'</ul></div>';
   h+='<div class="kpis"><div><small>Contrats envoyés</small><b>'+m.contrats+'</b></div><div><small>Chiffre d’affaires TTC</small><b>'+chf(m.ca)+'</b></div><div><small>Véhicules vendus</small><b>'+m.vendus+'</b></div><div><small>Véhicules achetés</small><b>'+m.achetes+'</b></div></div>';
   function rk(list,title){return '<div class="panel"><h2>'+title+'</h2>'+(list.length?'<ol class="rkl">'+list.map(function(x){return '<li'+(x.moi?' class="me"':'')+'><span class="disc'+(x.rang<4?' g'+x.rang:'')+'">'+x.rang+'</span>'+(x.moi?'<b>Vous</b>':esc(x.nom))+'</li>'}).join('')+'</ol>':'<p class="hint">Aucun pour cette période.</p>')+'</div>'}
   h+=rk(r.rangVentes,'Classement des ventes')+rk(r.rangAchats,'Classement des achats');
   var mx=Math.max.apply(null,r.histo.map(function(x){return x.com}).concat([1]));
-  h+='<div class="panel"><h2>Mes commissions par période</h2><div class="bars">'+r.histo.map(function(x){return '<div><span>'+chf0(x.com)+'</span><i style="height:'+Math.max(3,x.com/mx*90)+'px"></i><small>'+x.p.slice(5)+'.'+x.p.slice(2,4)+'</small></div>'}).join('')+'</div></div>';
+  h+='<div class="panel"><h2>Mes commissions par période</h2><div class="bars">'+r.histo.map(function(x){return '<div><span>'+chf0(x.com)+'</span><i style="height:'+Math.max(3,x.com/mx*90)+'px"></i><small>'+(/T\d/.test(x.p)?x.p.slice(5)+' '+x.p.slice(2,4):x.p.slice(5)+'.'+x.p.slice(2,4))+'</small></div>'}).join('')+'</div></div>';
   h+='<div class="panel"><h2>Mes contrats</h2>'+(r.contrats.length?ctrRecent(r.contrats).map(function(c){return ctrCard(c,false)}).join(''):'<p class="hint">Aucun contrat pour cette période.</p>')+'</div>';
   return h;
 }
 function ctrRecent(l){var g={};l.forEach(function(c,i){c._i=i;var b=String(c.id||'').replace(/-(V|A\d*)$/,'');c._b=b;if(g[b]==null)g[b]=i});return l.slice().sort(function(x,y){return (g[y._b]-g[x._b])||(x._i-y._i)})}
 function ctrCard(c,admin){
   var h='<div class="ctr" data-cid="'+esc(c.id)+'"><div class="ctrh">'+tyBadge(c.type)+' '+stBadge(c.statut)+(c.liv?' <span class="badge b-neutral">Livré '+fmtDate(c.liv)+'</span>':'')+'<span class="hint" style="margin-left:auto">'+(c.date?fmtDate(c.date):'')+'</span></div>'
-   +'<div style="font-weight:700;margin-top:6px">'+esc(c.modele||'')+'</div><div class="hint">'+(admin?esc(c.vendeur)+' · ':'')+esc(c.client||'')+' · châssis '+esc((c.c||'').slice(-7))+' · '+(c.type==='Vente'?'prix de base '+chf(c.ttc)+' TTC':'reprise '+chf(c.ttc))+'</div>';
-  if(c.type==='Vente')h+='<div style="margin-top:4px;font-size:14px">Commission : <b>'+chf(c.com)+'</b> · période '+perLbl(c.periode)+(c.force?' (forcée)':'')+''+(c.crit?' · critères '+esc(c.crit):'')+'</div>';
-  h+=cmVarLine(c);
+   +'<div style="font-weight:700;margin-top:6px">'+esc(c.modele||'')+'</div><div class="hint">'+(admin?esc(c.vendeur)+' · ':'')+esc(c.client||'')+' · châssis '+esc((c.c||'').slice(-7))+' · '+(c.type==='Vente'?'prix de vente net '+chf(c.ht)+' HT':'reprise '+chf(c.ttc))+'</div>';
+  if(c.type==='Vente')h+='<div style="margin-top:4px;font-size:14px">Commission : <b>'+chf(c.com)+'</b> · '+perLbl(c.periode)+(c.force?' (forcé)':'')+'</div>';
   if(c.rem)h+='<div class="hint" style="color:var(--crit)">'+esc(c.rem)+'</div>';
   if(c.type==='Vente'&&c.statut!=='Refusé'&&c.statut!=='Annulé')h+='<div class="livrow"><label for="liv-'+esc(c.id)+'">Date de livraison au client</label><div style="display:flex;gap:8px"><input type="date" id="liv-'+esc(c.id)+'" value="'+esc(c.liv||'')+'"><button class="abtn" data-liv="'+esc(c.id)+'" style="margin:0">OK</button></div>'+(!c.liv&&c.prevue?'<div class="hint">Prévue : '+fmtDate(c.prevue)+'</div>':'')+'</div>';
   if(admin)h+=ctrAdmin(c);
@@ -715,33 +723,35 @@ function ctrAdmin(c){
   if(c.statut!=='Annulé'&&c.statut!=='Refusé')h+='<button class="abtn red" data-cst="Annulé" data-id="'+esc(c.id)+'">Annuler</button> ';
   h+='<button class="abtn light" data-ced="'+esc(c.id)+'">Modifier</button></div>';
   if(CMOPEN===c.id){
-    var sel=(c.crit||'').toUpperCase().split(/[\s,;]+/);
     h+='<div class="act" style="margin-top:8px"><b>Modifier le contrat</b>'
      +'<label for="ce-vendeur">Vendeur</label><input id="ce-vendeur" value="'+esc(c.vendeur||'')+'">'
      +'<label for="ce-type">Type</label><select id="ce-type"><option'+(c.type==='Vente'?' selected':'')+'>Vente</option><option'+(c.type==='Achat'?' selected':'')+'>Achat</option></select>'
-     +'<label for="ce-ttc">Prix de base TTC (CHF)</label><input id="ce-ttc" inputmode="decimal" value="'+(c.ttc==null?'':c.ttc)+'">'
+     +'<label for="ce-ttc">Prix de vente net TTC (CHF, forfait compris, sans reprise)</label><input id="ce-ttc" inputmode="decimal" value="'+(c.ttc==null?'':c.ttc)+'">'
      +'<label for="ce-liv">Date de livraison</label><input id="ce-liv" type="date" value="'+esc(c.liv||'')+'">'
-     +'<label for="ce-force">Mois de comptabilisation forcé (AAAA-MM, vide = selon la livraison)</label><input id="ce-force" placeholder="2027-02" value="'+esc(c.force||'')+'">'
+     +'<label for="ce-force">Trimestre forcé (AAAA-T1 à AAAA-T4, vide = selon la livraison)</label><input id="ce-force" placeholder="2027-T1" value="'+esc(c.force||'')+'">'
      +'<input type="hidden" id="ce-comf" value="'+(c.comFeuille==null?'':c.comFeuille)+'">'
-     +'<div class="hint" style="margin-top:8px">Critères remplis</div><div class="chips">'+Object.keys(CR_LBL).map(function(k){return '<button class="chip" data-crk="'+k+'" aria-pressed="'+(sel.indexOf(k)>=0)+'">'+CR_LBL[k]+' '+CR_PCT[k]+' %</button>'}).join('')+'</div>'
      +'<label for="ce-rem">Remarque</label><input id="ce-rem" value="'+esc(c.rem||'')+'">'
      +'<button class="abtn" data-csave="'+esc(c.id)+'">Enregistrer</button></div>';
   }
   return h;
 }
 function commAdmin(r){
-  var tot={c:0,v:0,a:0,ca:0,com:0,p:0};r.vendeurs.forEach(function(x){tot.c+=x.contrats;tot.v+=x.vendus;tot.a+=x.achetes;tot.ca+=x.ca;tot.com+=x.com;tot.p+=x.comPrevue});
+  var tot={c:0,v:0,a:0,ca:0,com:0,p:0,l:0,s:0,m:0,t:0,av:0,so:0};r.vendeurs.forEach(function(x){var b=x.bonus||{};tot.c+=x.contrats;tot.v+=x.vendus;tot.a+=x.achetes;tot.ca+=x.ca;tot.com+=x.com;tot.p+=x.comPrevue;tot.l+=b.leasing||0;tot.s+=b.assur||0;tot.m+=b.malus||0;tot.t+=x.total||0;tot.av+=x.avances||0;tot.so+=x.solde||0});
   var av=r.contrats.filter(function(c){return c.statut==='À valider'});
-  var h='<div class="kpis"><div><small>Contrats</small><b>'+tot.c+'</b></div><div><small>À valider</small><b>'+av.length+'</b></div><div><small>Vendus / achetés</small><b>'+tot.v+' / '+tot.a+'</b></div><div><small>CA TTC</small><b>'+chf(tot.ca)+'</b></div><div><small>Commissions acceptées</small><b>'+chf(tot.com)+'</b></div></div>';
-  h+='<div class="panel"><h2>Commissions par vendeur – '+perLbl(r.periode)+'</h2><div style="overflow-x:auto"><table class="ct"><thead><tr><th>Vendeur</th><th>Contrats</th><th>Vendus</th><th>Achetés</th><th>CA TTC</th><th>Commission</th><th>En attente</th></tr></thead><tbody>'
-   +(r.vendeurs.map(function(x){return '<tr><td>'+esc(x.vendeur)+'</td><td>'+x.contrats+'</td><td>'+x.vendus+'</td><td>'+x.achetes+'</td><td>'+chf0(x.ca)+'</td><td><b>'+money(x.com)+'</b></td><td>'+money(x.comPrevue)+'</td></tr>'}).join('')||'<tr><td colspan="7">Aucun contrat.</td></tr>')
-   +'</tbody><tfoot><tr><td><b>Total</b></td><td>'+tot.c+'</td><td>'+tot.v+'</td><td>'+tot.a+'</td><td>'+chf0(tot.ca)+'</td><td><b>'+money(tot.com)+'</b></td><td>'+money(tot.p)+'</td></tr></tfoot></table></div>'
+  var h='<div class="kpis"><div><small>Contrats</small><b>'+tot.c+'</b></div><div><small>À valider</small><b>'+av.length+'</b></div><div><small>Vendus / achetés</small><b>'+tot.v+' / '+tot.a+'</b></div><div><small>CA TTC</small><b>'+chf(tot.ca)+'</b></div><div><small>Total à verser</small><b>'+chf(tot.t)+'</b></div></div>';
+  h+='<div class="panel"><h2>Commissions par vendeur – '+perLbl(r.periode)+'</h2><p class="hint" style="margin:0 0 6px">'+payLbl(r.periode)+'</p><div style="overflow-x:auto"><table class="ct"><thead><tr><th>Vendeur</th><th>Vendus</th><th>Achetés</th><th>CA TTC</th><th>Bonus</th><th>Ventes</th><th>Leasing</th><th>Assur.</th><th>Malus</th><th>Total</th><th>Avances</th><th>Solde</th></tr></thead><tbody>'
+   +(r.vendeurs.map(function(x){var b=x.bonus||{};return '<tr><td>'+esc(x.vendeur)+'</td><td>'+x.vendus+'</td><td>'+x.achetes+'</td><td>'+chf0(x.ca)+'</td><td>'+pct(bonPct(b))+'</td><td>'+money(x.com)+'</td><td>'+money(b.leasing||0)+'</td><td>'+money(b.assur||0)+'</td><td>'+(b.malus?'− '+money(b.malus):'0,00')+'</td><td><b>'+money(x.total||0)+'</b></td><td>'+money(x.avances||0)+'</td><td>'+money(x.solde||0)+'</td></tr>'}).join('')||'<tr><td colspan="12">Aucun contrat.</td></tr>')
+   +'</tbody><tfoot><tr><td><b>Total</b></td><td>'+tot.v+'</td><td>'+tot.a+'</td><td>'+chf0(tot.ca)+'</td><td></td><td>'+money(tot.com)+'</td><td>'+money(tot.l)+'</td><td>'+money(tot.s)+'</td><td>'+(tot.m?'− '+money(tot.m):'0,00')+'</td><td><b>'+money(tot.t)+'</b></td><td>'+money(tot.av)+'</td><td>'+money(tot.so)+'</td></tr></tfoot></table></div>'
    +'<p class="hint">Classement ventes : '+(r.rangVentes.map(function(n,i){return (i+1)+'. '+esc(n)}).join(' · ')||'—')+'<br>Classement achats : '+(r.rangAchats.map(function(n,i){return (i+1)+'. '+esc(n)}).join(' · ')||'—')+'</p>'
    +'<button class="abtn light" id="cm-csv">Exporter la période (CSV pour Excel)</button></div>';
-  var vv=r.contrats.filter(function(c){return cmNew(c)&&cmVarPct(c)<1}),vRest=vv.reduce(function(s,c){return s+cmVarRest(c)},0),vOk=r.contrats.filter(cmNew).reduce(function(s,c){return s+Math.round((c.ht||0)*cmVarPct(c))/100},0);
-  h+='<div class="panel" style="border-left:4px solid var(--warn)"><h2 style="margin-top:0">Partie variable (jusqu’à 1 %)</h2><p style="margin:0">Validée : <b>'+chf(Math.round(vOk*100)/100)+'</b> · Encore à valider : <b>'+vv.length+' contrat(s)</b>, au maximum <b>'+chf(Math.round(vRest*100)/100)+'</b></p><p class="hint" style="margin:6px 0 0">Pour valider : ouvrez le contrat → Modifier → cochez les critères remplis → Enregistrer.</p></div>';
-  var f=r.contrats.filter(function(c){return CMQ==='tous'||(CMQ==='var'&&cmNew(c)&&cmVarPct(c)<1)||(CMQ==='av'&&c.statut==='À valider')||(CMQ==='v'&&c.type==='Vente')||(CMQ==='a'&&c.type==='Achat')});
-  h+='<div class="panel"><h2>Contrats</h2><div class="chips" style="margin-bottom:8px">'+[['var','Variables à valider '+vv.length],['tous','Tous'],['v','Ventes'],['a','Achats']].map(function(x){return '<button class="chip" data-cmq="'+x[0]+'" aria-pressed="'+(CMQ===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>'
+  h+='<div class="panel" style="border-left:4px solid var(--warn)"><h2 style="margin-top:0">Bonus et décompte du trimestre (validation : Seid Memic)</h2><p class="hint" style="margin:0 0 8px">Selon le règlement « Système commissionnement variable VO » (version 2) : bonus jusqu’à 1 % sur toutes les ventes du trimestre selon les objectifs atteints ; leasing, assurances et malus Mystery Shopper selon les décomptes ; avance = avance mensuelle versée (× 3 mois).</p>'
+   +(r.vendeurs.filter(function(x){return x.vendus||(x.bonus&&(x.bonus.codes.length||x.bonus.avance))}).map(function(x){var b=x.bonus||{codes:[]},k=esc(x.vendeur);
+     return '<div class="act" data-bv="'+k+'" style="margin-bottom:8px"><b>'+k+'</b> · bonus '+pct(bonPct(b))+' · total '+chf(x.total||0)+'<div class="chips" style="margin:6px 0">'+Object.keys(CR_PCT).map(function(c){return '<button class="chip" data-bk="'+c+'" aria-pressed="'+(b.codes.indexOf(c)>=0)+'">'+CR_LBL[c]+' '+pct(CR_PCT[c])+'</button>'}).join('')+'</div>'
+      +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px">'
+      +[['leasing','Commissions leasing'],['assur','Commissions assurances'],['malus','Malus Mystery Shopper'],['avance','Avance mensuelle']].map(function(f){return '<label class="hint">'+f[1]+' (CHF)<input data-bf="'+f[0]+'" inputmode="decimal" value="'+(b[f[0]]||'')+'"></label>'}).join('')+'</div>'
+      +'<label class="hint">Remarque<input data-bf="rem" value="'+esc(b.rem||'')+'"></label><button class="abtn" data-bsave="'+k+'">Enregistrer</button><p class="amsg" role="status"></p></div>'}).join('')||'<p class="hint">Aucune vente pour ce trimestre.</p>')+'</div>';
+  var f=r.contrats.filter(function(c){return CMQ==='tous'||(CMQ==='av'&&c.statut==='À valider')||(CMQ==='v'&&c.type==='Vente')||(CMQ==='a'&&c.type==='Achat')});
+  h+='<div class="panel"><h2>Contrats</h2><div class="chips" style="margin-bottom:8px">'+[['tous','Tous'],['v','Ventes'],['a','Achats']].map(function(x){return '<button class="chip" data-cmq="'+x[0]+'" aria-pressed="'+(CMQ===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>'
    +(f.length?ctrRecent(f).map(function(c){return ctrCard(c,true)}).join(''):'<p class="hint">Aucun contrat.</p>')+'</div>';
   return h;
 }
@@ -757,19 +767,22 @@ $('v-comm').onclick=function(e){
     else if(!confirm('Accepter ce contrat ?'))return;
     b.disabled=true;api('c_statut',{id:id2,statut:st,motif:mo}).then(function(){cmReload(id2,'Statut : '+st+'.')}).catch(function(x){b.disabled=false;cmMsg(id2,'Pas enregistré : '+x.message,true)});return}
   if(b.dataset.ced){CMOPEN=CMOPEN===b.dataset.ced?'':b.dataset.ced;renderComm();return}
-  if(b.dataset.crk){b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')==='true'?'false':'true');return}
+  if(b.dataset.bk){b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')==='true'?'false':'true');return}
+  if(b.dataset.bsave){var box=b.closest('[data-bv]'),q={trimestre:CMP,vendeur:b.dataset.bsave,codes:Array.prototype.slice.call(box.querySelectorAll('[data-bk][aria-pressed="true"]')).map(function(x){return x.dataset.bk})};
+    box.querySelectorAll('[data-bf]').forEach(function(i){q[i.dataset.bf]=i.value.trim()});var am=box.querySelector('.amsg');
+    b.disabled=true;api('c_bonus',q).then(function(){return loadComm(CMP)}).catch(function(x){b.disabled=false;am.textContent='Pas enregistré : '+x.message;am.style.color='var(--crit)'});return}
   if(b.dataset.csave){var id3=b.dataset.csave,c=CMD.contrats.filter(function(x){return x.id===id3})[0];
-    var crit=Array.prototype.slice.call($('v-comm').querySelectorAll('[data-crk][aria-pressed="true"]')).map(function(x){return x.dataset.crk}).join(' ');
-    var nv={vendeur:$('ce-vendeur').value.trim(),type:$('ce-type').value,ttc:$('ce-ttc').value.trim(),liv:$('ce-liv').value,force:$('ce-force').value.trim(),comFeuille:$('ce-comf').value.trim(),crit:crit,rem:$('ce-rem').value.trim()};
-    var ov={vendeur:c.vendeur||'',type:c.type,ttc:c.ttc==null?'':String(c.ttc),liv:c.liv||'',force:c.force||'',comFeuille:c.comFeuille==null?'':String(c.comFeuille),crit:(c.crit||'').toUpperCase().split(/[\s,;]+/).filter(Boolean).join(' '),rem:c.rem||''};
+    var nv={vendeur:$('ce-vendeur').value.trim(),type:$('ce-type').value,ttc:$('ce-ttc').value.trim(),liv:$('ce-liv').value,force:$('ce-force').value.trim(),comFeuille:$('ce-comf').value.trim(),rem:$('ce-rem').value.trim()};
+    var ov={vendeur:c.vendeur||'',type:c.type,ttc:c.ttc==null?'':String(c.ttc),liv:c.liv||'',force:c.force||'',comFeuille:c.comFeuille==null?'':String(c.comFeuille),rem:c.rem||''};
     var ch={},n=0;Object.keys(nv).forEach(function(k){if(String(nv[k])!==String(ov[k])){ch[k]=nv[k];n++}});
     if(!n){cmMsg(id3,'Aucun changement.',true);return}
     b.disabled=true;api('c_edit',{id:id3,f:ch}).then(function(){CMOPEN='';cmReload(id3,'Contrat modifié.')}).catch(function(x){b.disabled=false;cmMsg(id3,'Pas enregistré : '+x.message,true)});return}
   if(b.id==='cm-csv'){var n2=function(x){return x==null||x===''?'':String(x).replace('.',',')};var d2=function(x){var m=String(x||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+'.'+m[2]+'.'+m[1]:(x||'')};
-    var rows=[['ID','Type','Statut','Vendeur','Contrat','Date contrat','Client','Modele','Chassis','Prix base TTC','Prix base HT','Livraison prevue','Date livraison','Periode','Criteres valides','Variable validee %','Variable a valider (max CHF)','Criteres manquants','Commission']].concat(CMD.contrats.map(function(c){
-      var nw=cmNew(c),ok=cmCodes(c),miss=nw?Object.keys(CR_PCT).filter(function(k){return ok.indexOf(k)<0}).map(function(k){return CR_LBL[k]}).join(', '):'';
-      var sys=c.type!=='Vente'?'':(nw?'Nouveau (1 % + criteres)':'Ancien (feuille)');
-      return [c.id,c.type,c.statut,c.vendeur,c.num,d2(c.date),c.client,c.modele,c.c,n2(c.ttc),n2(c.ht),d2(c.prevue),d2(c.liv),c.periode,nw?ok.map(function(k){return CR_LBL[k]}).join(', '):'',nw?n2(cmVarPct(c)):'',nw?n2(cmVarRest(c)):'',miss,n2(c.com)]}));
+    var bv=function(n){return CMD.vendeurs.filter(function(x){return x.vendeur===n})[0]||{}};
+    var rows=[['ID','Type','Statut','Vendeur','Contrat','Date contrat','Client','Modele','Chassis','Prix de vente net TTC','Prix de vente net HT','Livraison prevue','Date livraison','Trimestre','Taux (1 % + bonus vendeur)','Commission']].concat(CMD.contrats.map(function(c){
+      return [c.id,c.type,c.statut,c.vendeur,c.num,d2(c.date),c.client,c.modele,c.c,n2(c.ttc),n2(c.ht),d2(c.prevue),d2(c.liv),perLbl(c.periode),c.type==='Vente'?n2(Math.round((1+bonPct(bv(c.vendeur).bonus))*10)/10):'',n2(c.com)]}))
+     .concat([[],['Vendeur','Objectifs atteints','Bonus %','Commission ventes','Commissions leasing','Commissions assurances','Malus Mystery Shopper','Total','Avances (3 mois)','Solde']]).concat(CMD.vendeurs.map(function(x){var b=x.bonus||{codes:[]};
+      return [x.vendeur,b.codes.map(function(k){return CR_LBL[k]}).join(', '),n2(bonPct(b)),n2(x.com),n2(b.leasing||0),n2(b.assur||0),n2(b.malus||0),n2(x.total||0),n2(x.avances||0),n2(x.solde||0)]}));
     var csv=rows.map(function(r){return r.map(function(x){x=x==null?'':String(x);return /[;"\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x}).join(';')}).join('\n');
     var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download='commissions_'+CMP+'.csv';a.click();return}
 };
