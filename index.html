@@ -711,9 +711,7 @@ function ctrCard(c,admin){
 }
 function ctrAdmin(c){
   var h='<div class="ctra">';
-  if(c.statut!=='Accepté')h+='<button class="abtn" data-cst="Accepté" data-id="'+esc(c.id)+'">Accepter</button> ';
-  if(c.statut==='À valider')h+='<button class="abtn red" data-cst="Refusé" data-id="'+esc(c.id)+'">Refuser</button> ';
-  if(c.statut==='Accepté')h+='<button class="abtn red" data-cst="Annulé" data-id="'+esc(c.id)+'">Annuler</button> ';
+  if(c.statut!=='Annulé'&&c.statut!=='Refusé')h+='<button class="abtn red" data-cst="Annulé" data-id="'+esc(c.id)+'">Annuler</button> ';
   h+='<button class="abtn light" data-ced="'+esc(c.id)+'">Modifier</button></div>';
   if(CMOPEN===c.id){
     var sel=(c.crit||'').toUpperCase().split(/[\s,;]+/);
@@ -742,7 +740,7 @@ function commAdmin(r){
   var vv=r.contrats.filter(function(c){return cmNew(c)&&cmVarPct(c)<1}),vRest=vv.reduce(function(s,c){return s+cmVarRest(c)},0),vOk=r.contrats.filter(cmNew).reduce(function(s,c){return s+Math.round((c.ht||0)*cmVarPct(c))/100},0);
   h+='<div class="panel" style="border-left:4px solid var(--warn)"><h2 style="margin-top:0">Partie variable (jusqu’à 1 %)</h2><p style="margin:0">Validée : <b>'+chf(Math.round(vOk*100)/100)+'</b> · Encore à valider : <b>'+vv.length+' contrat(s)</b>, au maximum <b>'+chf(Math.round(vRest*100)/100)+'</b></p><p class="hint" style="margin:6px 0 0">Pour valider : ouvrez le contrat → Modifier → cochez les critères remplis → Enregistrer.</p></div>';
   var f=r.contrats.filter(function(c){return CMQ==='tous'||(CMQ==='var'&&cmNew(c)&&cmVarPct(c)<1)||(CMQ==='av'&&c.statut==='À valider')||(CMQ==='v'&&c.type==='Vente')||(CMQ==='a'&&c.type==='Achat')});
-  h+='<div class="panel"><h2>Contrats</h2><div class="chips" style="margin-bottom:8px">'+[['av','À valider '+av.length],['var','Variables à valider '+vv.length],['tous','Tous'],['v','Ventes'],['a','Achats']].map(function(x){return '<button class="chip" data-cmq="'+x[0]+'" aria-pressed="'+(CMQ===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>'
+  h+='<div class="panel"><h2>Contrats</h2><div class="chips" style="margin-bottom:8px">'+[['var','Variables à valider '+vv.length],['tous','Tous'],['v','Ventes'],['a','Achats']].map(function(x){return '<button class="chip" data-cmq="'+x[0]+'" aria-pressed="'+(CMQ===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>'
    +(f.length?f.map(function(c){return ctrCard(c,true)}).join(''):'<p class="hint">Aucun contrat.</p>')+'</div>';
   return h;
 }
