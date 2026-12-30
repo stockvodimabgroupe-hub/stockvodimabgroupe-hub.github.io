@@ -696,9 +696,10 @@ function commVendeur(r){
   h+=rk(r.rangVentes,'Classement des ventes')+rk(r.rangAchats,'Classement des achats');
   var mx=Math.max.apply(null,r.histo.map(function(x){return x.com}).concat([1]));
   h+='<div class="panel"><h2>Mes commissions par période</h2><div class="bars">'+r.histo.map(function(x){return '<div><span>'+chf0(x.com)+'</span><i style="height:'+Math.max(3,x.com/mx*90)+'px"></i><small>'+x.p.slice(5)+'.'+x.p.slice(2,4)+'</small></div>'}).join('')+'</div></div>';
-  h+='<div class="panel"><h2>Mes contrats</h2>'+(r.contrats.length?r.contrats.map(function(c){return ctrCard(c,false)}).join(''):'<p class="hint">Aucun contrat pour cette période.</p>')+'</div>';
+  h+='<div class="panel"><h2>Mes contrats</h2>'+(r.contrats.length?ctrRecent(r.contrats).map(function(c){return ctrCard(c,false)}).join(''):'<p class="hint">Aucun contrat pour cette période.</p>')+'</div>';
   return h;
 }
+function ctrRecent(l){var g={};l.forEach(function(c,i){c._i=i;var b=String(c.id||'').replace(/-(V|A\d*)$/,'');c._b=b;if(g[b]==null)g[b]=i});return l.slice().sort(function(x,y){return (g[y._b]-g[x._b])||(x._i-y._i)})}
 function ctrCard(c,admin){
   var h='<div class="ctr" data-cid="'+esc(c.id)+'"><div class="ctrh">'+tyBadge(c.type)+' '+stBadge(c.statut)+(c.liv?' <span class="badge b-neutral">Livré '+fmtDate(c.liv)+'</span>':'')+'<span class="hint" style="margin-left:auto">'+(c.date?fmtDate(c.date):'')+'</span></div>'
    +'<div style="font-weight:700;margin-top:6px">'+esc(c.modele||'')+'</div><div class="hint">'+(admin?esc(c.vendeur)+' · ':'')+esc(c.client||'')+' · châssis '+esc((c.c||'').slice(-7))+' · '+(c.type==='Vente'?'prix de base '+chf(c.ttc)+' TTC':'reprise '+chf(c.ttc))+'</div>';
@@ -741,7 +742,7 @@ function commAdmin(r){
   h+='<div class="panel" style="border-left:4px solid var(--warn)"><h2 style="margin-top:0">Partie variable (jusqu’à 1 %)</h2><p style="margin:0">Validée : <b>'+chf(Math.round(vOk*100)/100)+'</b> · Encore à valider : <b>'+vv.length+' contrat(s)</b>, au maximum <b>'+chf(Math.round(vRest*100)/100)+'</b></p><p class="hint" style="margin:6px 0 0">Pour valider : ouvrez le contrat → Modifier → cochez les critères remplis → Enregistrer.</p></div>';
   var f=r.contrats.filter(function(c){return CMQ==='tous'||(CMQ==='var'&&cmNew(c)&&cmVarPct(c)<1)||(CMQ==='av'&&c.statut==='À valider')||(CMQ==='v'&&c.type==='Vente')||(CMQ==='a'&&c.type==='Achat')});
   h+='<div class="panel"><h2>Contrats</h2><div class="chips" style="margin-bottom:8px">'+[['var','Variables à valider '+vv.length],['tous','Tous'],['v','Ventes'],['a','Achats']].map(function(x){return '<button class="chip" data-cmq="'+x[0]+'" aria-pressed="'+(CMQ===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>'
-   +(f.length?f.map(function(c){return ctrCard(c,true)}).join(''):'<p class="hint">Aucun contrat.</p>')+'</div>';
+   +(f.length?ctrRecent(f).map(function(c){return ctrCard(c,true)}).join(''):'<p class="hint">Aucun contrat.</p>')+'</div>';
   return h;
 }
 function cmMsg(id,t,bad){var m=$('cm-'+id);if(m){m.textContent=t;m.style.color=bad?'var(--crit)':'var(--ok)'}}
