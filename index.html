@@ -568,7 +568,7 @@ function dlCard(v){var i=v._dl;
   if(!i.sold&&!i.ann&&!i.ok&&!i.nod&&i.days<=30)h+='<span class="badge b-warn">Bientôt vendable</span>';
   if(v.mc)h+='<span class="badge b-neutral">1ère immat. '+fmtDate(v.mc)+'</span>';
   h+='</div>';
-  var w=[['Où',v.lieu],['Client',v.cu],['Matricule',v.mat],['Remarque',v.rem||v.an]].filter(function(x){return x[1]});
+  var w=[['Où',v.lieu],['Client',v.cu],['Matricule',v.mat],['Prix AS24',ROLE!=='vendeur'&&/CHF/.test(v.as||'')?v.as:''],['Remarque',v.rem||v.an]].filter(function(x){return x[1]});
   if(w.length)h+='<div class="where">'+w.map(function(x){return '<b>'+x[0]+' :</b> '+esc(x[1])}).join('<br>')+'</div>';
   if(i.ok){var st=dlSt(v);h+='<div class="svr" role="group" aria-label="Statut de mise en vente">'+SVK.map(function(k){return '<button type="button" class="svb s-'+k+'" data-sv="'+k+'" data-c="'+esc(v.c)+'" aria-pressed="'+(st&&st.s===k)+'">'+SVL[k]+'</button>'}).join('')+'</div>'
     +(st?'<div class="svm">'+SVL[st.s]+(st.u?' par '+esc(st.u):'')+(st.d?' le '+fmtDate(st.d):'')+(st.loc?' · enregistré sur cet appareil seulement':'')+'</div>':'')}
